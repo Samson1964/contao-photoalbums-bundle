@@ -121,3 +121,14 @@ $GLOBALS['TL_LANG']['PA2']['downloadInfo']['source'] = 'Downloaded on %s from %s
  * Link picker
  */
 $GLOBALS['TL_LANG']['MSC']['photoalbumPicker'] = 'Photo albums';
+
+/**
+ * Meta information (partial pa2_meta): labels without colon, the CSS adds it
+ */
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['date'] = 'Date taken';
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['event'] = 'Event';
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['place'] = 'Place';
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['photographer'] = 'Photographer';
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['description'] = 'Description';
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['numberOfAllImages'] = 'Number';
+$GLOBALS['TL_LANG']['PA2']['metaCountUnit'] = array('image', 'images');

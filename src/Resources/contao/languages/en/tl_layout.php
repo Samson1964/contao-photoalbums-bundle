@@ -13,4 +13,4 @@
 /**
  * Fields
  */
-$GLOBALS['TL_LANG']['tl_layout']['skipPhotoalbums2'] = array('Ignore image album stylesheet', 'By checking this box, you ignore the photoalbums2 default stylesheet.');
+$GLOBALS['TL_LANG']['tl_layout']['skipPhotoalbums2'] = array('Ignore image album stylesheet', 'Skips both default stylesheets of the photo albums: photoalbums.css (tile grid) and photoalbums-meta.css (styling of the meta information). Useful when the theme styles both itself.');

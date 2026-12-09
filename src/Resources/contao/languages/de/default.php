@@ -121,3 +121,14 @@ $GLOBALS['TL_LANG']['PA2']['downloadInfo']['source'] = 'Heruntergeladen am %s vo
  * Link-Picker
  */
 $GLOBALS['TL_LANG']['MSC']['photoalbumPicker'] = 'Fotoalben';
+
+/**
+ * Meta-Angaben (Partial pa2_meta): Bezeichnungen ohne Doppelpunkt, den setzt das CSS
+ */
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['date'] = 'Aufnahmedatum';
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['event'] = 'Ereignis';
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['place'] = 'Aufnahmeort';
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['photographer'] = 'Fotograf';
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['description'] = 'Beschreibung';
+$GLOBALS['TL_LANG']['PA2']['metaLabel']['numberOfAllImages'] = 'Anzahl';
+$GLOBALS['TL_LANG']['PA2']['metaCountUnit'] = array('Foto', 'Fotos');

@@ -52,11 +52,15 @@ class Assets
 			}
 		}
 
-		$strFile = self::PATH.'photoalbums.css';
-
-		if (!\in_array($strFile, $GLOBALS['TL_CSS'] ?? array(), true))
+		// Raster und Meta-Angaben; „Fotoalben Stylesheet ignorieren“ schaltet beide ab
+		foreach (array('photoalbums.css', 'photoalbums-meta.css') as $strName)
 		{
-			$GLOBALS['TL_CSS'][] = $strFile;
+			$strFile = self::PATH.$strName;
+
+			if (!\in_array($strFile, $GLOBALS['TL_CSS'] ?? array(), true))
+			{
+				$GLOBALS['TL_CSS'][] = $strFile;
+			}
 		}
 	}
 

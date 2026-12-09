@@ -13,4 +13,4 @@
 /**
  * Fields
  */
-$GLOBALS['TL_LANG']['tl_layout']['skipPhotoalbums2'] = array('Fotoalben Stylesheet ignorieren', 'Ignorieren Sie das Photoalbums2 Standard-Stylesheet, in dem Sie dieses Feld aktivieren.');
+$GLOBALS['TL_LANG']['tl_layout']['skipPhotoalbums2'] = array('Fotoalben Stylesheet ignorieren', 'Lädt die beiden Standard-Stylesheets der Fotoalben nicht: photoalbums.css (Raster der Kacheln) und photoalbums-meta.css (Gestaltung der Meta-Angaben). Sinnvoll, wenn das Theme beides selbst gestaltet.');

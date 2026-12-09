@@ -337,16 +337,93 @@ abgeschaltet, führt der Verweis auf die Videodatei selbst.
 | `pa2_image` | Kachel eines Fotos, in Zeilen |
 | `pa2_image_fluid` | Kachel eines Fotos, als Liste |
 | `pa2_lightbox_image` | Versteckter Verweis für die Lightbox |
+| `pa2_meta` | Meta-Angaben eines Albums (Partial, siehe unten) |
 | `pa2_empty` | Meldung, wenn nichts auszugeben ist |
 
-Das mitgelieferte Stylesheet lässt sich im Seitenlayout unter „Fotoalben
-Stylesheet ignorieren” abschalten.
+Die beiden mitgelieferten Stylesheets — `photoalbums.css` für das Raster und
+`photoalbums-meta.css` für die Meta-Angaben — lassen sich im Seitenlayout unter
+„Fotoalben Stylesheet ignorieren” gemeinsam abschalten.
 
-Es hält sich streng an das eigene Markup: Jede Regel steht innerhalb der
-Umhüllungen `.albumswrap` beziehungsweise `.imagewrap`, die nur die
-mitgelieferten Templates setzen. Wer eigene Templates benutzt — etwa mit einem
-Bootstrap-Raster —, bekommt von dort nichts ab und braucht den Schalter im
+`photoalbums.css` hält sich streng an das eigene Markup: Jede Regel steht
+innerhalb der Umhüllungen `.albumswrap` beziehungsweise `.imagewrap`, die nur
+die mitgelieferten Templates setzen. Wer eigene Templates benutzt — etwa mit
+einem Bootstrap-Raster —, bekommt von dort nichts ab und braucht den Schalter im
 Seitenlayout gar nicht erst.
+
+## Meta-Angaben gestalten
+
+Aufnahmedatum, Ereignis, Ort, Fotograf, Anzahl und Beschreibung gibt ein
+einziges Partial-Template aus: **`pa2_meta`**. Foto-Ansicht, Alben-Übersicht und
+Inhaltselement binden es gleichermaßen ein; wer das Markup ändern will,
+überschreibt es im Theme an dieser einen Stelle. Eigene Kachel-Templates
+brauchen dafür nur eine Zeile: `<?= $this->metaHtml ?>`.
+
+```html
+<div class="info pa2-info pa2-info--image">        <!-- --album in der Übersicht -->
+  <dl class="pa2-meta">
+    <div class="pa2-meta__item pa2-meta__item--date date">
+      <dt class="pa2-meta__label">Aufnahmedatum</dt>
+      <dd class="pa2-meta__value"><time datetime="1968-10-17">17.10.1968</time> – <time datetime="1968-11-07">07.11.1968</time></dd>
+    </div>
+    <div class="pa2-meta__item pa2-meta__item--count numberOfAllImages">
+      <dt class="pa2-meta__label">Anzahl</dt>
+      <dd class="pa2-meta__value"><span class="pa2-meta__number">12</span> Fotos</dd>
+    </div>
+  </dl>
+  <div class="pa2-description description">
+    <div class="pa2-description__label">Beschreibung</div>
+    <div class="pa2-description__text"><p>…</p></div>
+  </div>
+</div>
+```
+
+* Einträge: `pa2-meta__item--date`, `--event`, `--place`, `--photographer`,
+  `--count`. Leere Felder fehlen ganz.
+* Die Bezeichnungen stehen **ohne Doppelpunkt** im Markup und kommen aus den
+  Sprachdateien; den Doppelpunkt setzt das CSS per `::after`.
+* Ist „Meta-Beschreibungen anzeigen“ aus, bleiben die Bezeichnungen im Markup
+  (ein `<dl>` ohne `<dt>` wäre ungültig) und `pa2-info--nolabels` blendet sie aus.
+* **Veraltet:** Die Klassen `info`, `date`, `event`, `place`, `photographer`,
+  `description` und `numberOfAllImages` stehen nur noch zusätzlich im Markup,
+  damit vorhandenes Theme-CSS nicht bricht. Neues CSS benutzt die Klassen mit
+  `pa2-`.
+
+Gestaltet wird über CSS-Variablen auf `.pa2-info`:
+
+| Variable | Voreinstellung | Wirkung |
+| --- | --- | --- |
+| `--pa2-info-bg` | `#f5f7fa` | Hintergrund des Kastens (Foto-Ansicht) |
+| `--pa2-info-border` | `#d8dee6` | Rahmen des Kastens |
+| `--pa2-info-accent` | `#1d5fa6` | Farbige Leiste links |
+| `--pa2-info-radius` | `6px` | Ecken des Kastens |
+| `--pa2-info-padding` | `1rem 1.25rem` | Innenabstand des Kastens |
+| `--pa2-info-spacing` | `2rem` | Abstand zum Bildraster |
+| `--pa2-info-color` | `#1f2933` | Textfarbe im Kasten |
+| `--pa2-chip-bg` | `#fff` | Hintergrund der Etiketten |
+| `--pa2-chip-border` | `#cfd6df` | Rahmen der Etiketten |
+| `--pa2-chip-color` | `#1f2933` | Textfarbe der Etiketten |
+| `--pa2-chip-radius` | `1em` | Ecken der Etiketten |
+| `--pa2-label-color` | `#4b5563` | Farbe der Bezeichnungen |
+| `--pa2-gap` | `.5rem` | Abstand zwischen den Etiketten |
+| `--pa2-label-display` | `inline` | `none` blendet alle Bezeichnungen aus |
+| `--pa2-description-label-display` | `block`, Foto-Ansicht `none` | Bezeichnung der Beschreibung |
+
+Beispiel im Theme — rote Leiste, Bezeichnungen aus, eckige Etiketten:
+
+```css
+.pa2-info {
+	--pa2-info-accent: #b30000;
+	--pa2-label-display: none;
+	--pa2-chip-radius: 0;
+}
+```
+
+Die Variablen haben die Spezifität null, jede andere Regel die einer einzigen
+Klasse. Damit gewinnt das Stylesheet gegen Element-Resets wie Contaos
+`reset.css` (`div { padding: 0 }`) und verliert gegen jede Theme-Regel mit
+mindestens einer Klasse — ohne `!important`. Vorher/Nachher des Markups, die
+vollständige Klassenliste und eine Anleitung für eigene Theme-Templates stehen
+in [docs/meta-ausgabe.md](docs/meta-ausgabe.md).
 
 ## Sortier-Assistenten
 

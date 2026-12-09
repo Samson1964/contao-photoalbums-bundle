@@ -1,5 +1,40 @@
 # Fotoalben Changelog
 
+## Version 1.6.0 (2026-12-09)
+
+* Add: **Meta-Angaben per CSS gestaltbar.** Aufnahmedatum, Ereignis, Ort,
+  Fotograf, Anzahl und Beschreibung gibt jetzt das Partial-Template `pa2_meta`
+  aus — in Foto-Ansicht, Alben-Übersicht und Inhaltselement gleich, nur der
+  Modifier unterscheidet `pa2-info--image` und `pa2-info--album`. Ein Theme
+  überschreibt das Markup an dieser einen Stelle; eigene Kachel-Templates
+  brauchen nur `<?= $this->metaHtml ?>`.
+
+  Statt eines Textes „Aufnahmedatum: …“ je Feld gibt es ein `<dl class="pa2-meta">`
+  mit `dt` und `dd`, Bezeichnungen ohne Doppelpunkt aus den Sprachdateien, Daten
+  als `<time datetime>` (ein einzelner Tag als ein Element), die Anzahl mit
+  `<span class="pa2-meta__number">` und die Beschreibung in einem eigenen Block.
+  Leere Felder fehlen ganz. Ist „Meta-Beschreibungen anzeigen“ aus, blendet
+  `pa2-info--nolabels` die Bezeichnungen aus, statt sie wegzulassen.
+
+* Add: Standard-CSS `photoalbums-meta.css`, gestaltbar über 15 CSS-Variablen
+  auf `.pa2-info`. Foto-Ansicht: heller Kasten mit farbiger Leiste, Angaben als
+  Etiketten in einer umbrechenden Zeile, Beschreibung darunter; Übersicht
+  schlicht. Ohne Media Queries, Kontraste nach WCAG AA, ohne `!important`.
+  Abschaltbar mit „Fotoalben Stylesheet ignorieren“.
+
+  Die Variablen haben die Spezifität null, jede andere Regel die einer einzigen
+  Klasse. Rein mit `:where()` ging es nicht: Contaos eigene `reset.css`
+  (`div { margin: 0; padding: 0 }`) schlug dann jeden Abstand — in der
+  Testinstallation gemessen.
+
+* Change: Die alten Klassen `info`, `date`, `event`, `place`, `photographer`,
+  `description` und `numberOfAllImages` bleiben zusätzlich im Markup und gelten
+  als veraltet. `$this->metaFields` liefert unverändert dieselben Daten, damit
+  eigene Theme-Templates mit der alten Schleife weiterlaufen.
+
+* Fix: Eine leere Beschreibung aus dem Editor (`<p>&nbsp;</p>`) erschien als
+  leerer Kasten; sie gilt jetzt als leer.
+
 ## Version 1.5.0 (2026-12-09)
 
 * Add: Die Albenliste im Backend zeigt hinter jedem Titel das Aufnahmedatum,

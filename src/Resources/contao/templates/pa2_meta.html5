@@ -1,0 +1,43 @@
+<?php
+/*
+ * Meta-Angaben eines Albums: Aufnahmedatum, Ereignis, Ort, Fotograf, Anzahl
+ * und Beschreibung.
+ *
+ * Dieses Partial binden Foto-Ansicht, Alben-Übersicht und Inhaltselement
+ * gleichermaßen ein; sie unterscheiden sich nur im Modifier pa2-info--image
+ * beziehungsweise pa2-info--album. Wer das Markup ändern will, überschreibt
+ * es im Theme an genau dieser einen Stelle.
+ *
+ * Verfügbar:
+ *   $this->context          image | album
+ *   $this->labelsHidden     true, wenn „Meta-Beschreibungen anzeigen“ aus ist
+ *   $this->items            je Feld: key, modifier, label, html
+ *   $this->description      HTML aus dem Editor, leer wenn nicht gewählt
+ *   $this->descriptionLabel Bezeichnung der Beschreibung
+ *
+ * Die Klassen info, date, event, place, photographer, description und
+ * numberOfAllImages stammen aus der früheren Ausgabe und stehen nur noch für
+ * vorhandenes Theme-CSS da. Sie gelten als veraltet; neues CSS benutzt die
+ * Klassen mit dem Präfix pa2-.
+ *
+ * @license LGPL-3.0-or-later
+ */
+?>
+<div class="info pa2-info pa2-info--<?= $this->context ?><?php if ($this->labelsHidden): ?> pa2-info--nolabels<?php endif; ?>">
+  <?php if ($this->items): ?>
+    <dl class="pa2-meta">
+      <?php foreach ($this->items as $item): ?>
+        <div class="pa2-meta__item pa2-meta__item--<?= $item['modifier'] ?> <?= $item['key'] ?>">
+          <dt class="pa2-meta__label"><?= $item['label'] ?></dt>
+          <dd class="pa2-meta__value"><?= $item['html'] ?></dd>
+        </div>
+      <?php endforeach; ?>
+    </dl>
+  <?php endif; ?>
+  <?php if ($this->description): ?>
+    <div class="pa2-description description">
+      <div class="pa2-description__label"><?= $this->descriptionLabel ?></div>
+      <div class="pa2-description__text"><?= $this->description ?></div>
+    </div>
+  <?php endif; ?>
+</div>

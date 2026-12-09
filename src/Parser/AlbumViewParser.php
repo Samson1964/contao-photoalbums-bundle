@@ -69,6 +69,16 @@ class AlbumViewParser extends ViewParser
 	}
 
 	/**
+	 * Die Meta-Angaben in der Übersicht tragen den Modifier `pa2-info--album`.
+	 *
+	 * @return string Immer `album`
+	 */
+	protected function getMetaContext(): string
+	{
+		return 'album';
+	}
+
+	/**
 	 * Sagt, ob die Alben-Übersicht den Download anbietet.
 	 *
 	 * @return bool true, wenn die Einstellung `pa2AlbumsDownload` gesetzt ist

@@ -370,7 +370,7 @@ else
 	pruefe('Album kommt als Parameter in die Adresse', null !== $arrTarget && true === $arrTarget['withParameter']);
 
 	$strUrl = $objResolver->generate((object) $objAlbum1->row());
-	pruefe('Adresse enthält Seite und Alias', false !== strpos($strUrl, 'bundle-photoalbums') && false !== strpos($strUrl, 'olympiade-1968'), $strUrl);
+	pruefe('Adresse enthält Seite und Alias', null !== $arrTarget && false !== strpos($strUrl, (string) $arrTarget['page']->alias) && false !== strpos($strUrl, 'olympiade-1968'), $strUrl);
 
 	$strAbsolute = $objResolver->generate((object) $objAlbum1->row(), true);
 	pruefe('Absolute Adresse mit Schema', (bool) preg_match('#^https?://#', $strAbsolute), $strAbsolute);
@@ -552,6 +552,152 @@ finally
 	}
 
 	pruefe('Prüfalben wieder entfernt', 0 === (int) $objDb->execute("SELECT COUNT(*) AS n FROM tl_photoalbums2_album WHERE title LIKE 'Prüfalbum %'")->n);
+}
+
+echo "\n9. Meta-Angaben (Partial pa2_meta)\n";
+
+/*
+ * Gerendert wird über den echten Parser-Code, mit echten Sprachdateien und
+ * echtem Template-Lader. Eine Stellvertreterklasse umgeht nur den Konstruktor
+ * und macht die beiden geschützten Methoden zugänglich.
+ *
+ * Mit --zeige-meta gibt das Werkzeug zusätzlich das Markup vorher (alte
+ * Schleife über metaFields) und nachher aus — für Doku und Vergleich.
+ */
+$blnShowMeta = \in_array('--zeige-meta', $argv ?? array(), true);
+
+// Weiter oben wurden die englischen Sprachdateien geladen; hier wird Deutsch erwartet
+System::loadLanguageFile('default', 'de', true);
+
+$fnMetaParser = static function (string $strContext)
+{
+	return new class($strContext) extends Schachbulle\ContaoPhotoalbumsBundle\Parser\ViewParser
+	{
+		private $strContext;
+
+		public function __construct(string $strContext)
+		{
+			$this->strContext = $strContext;
+		}
+
+		protected function compile(): void
+		{
+		}
+
+		protected function getMetaContext(): string
+		{
+			return $this->strContext;
+		}
+
+		public function build(array $arrData, $varStart, $varEnd)
+		{
+			$objTemplate = new Contao\FrontendTemplate('pa2_wrap');
+			$objTemplate->setData($arrData);
+			$objTemplate = $this->addDateToTemplate($objTemplate, $varStart, $varEnd);
+
+			return $this->addMetaFieldsToTemplate($objTemplate);
+		}
+	};
+};
+
+$fnOldMarkup = static function ($objTemplate): string
+{
+	if (empty($objTemplate->metaFields))
+	{
+		return '';
+	}
+
+	$strOut = '<div class="info">';
+
+	foreach ($objTemplate->metaFields as $arrField)
+	{
+		$strOut .= "\n  <div class=\"".$arrField['key'].'">'.$arrField['value'].'</div>';
+	}
+
+	return $strOut."\n</div>";
+};
+
+$strAllFields = serialize(array('date', 'event', 'place', 'photographer', 'description', 'numberOfAllImages'));
+
+try
+{
+	// A: alle Felder, Foto-Ansicht, Bezeichnungen an, Zeitraum vor 1970
+	$objA = $fnMetaParser('image')->build(array(
+		'arrMetaFields' => $strAllFields,
+		'showMetaDescriptions' => true,
+		'event' => 'Schacholympiade Lugano',
+		'place' => 'Lugano',
+		'photographer' => 'Unbekannt',
+		'description' => '<p>Schacholympiade mit <strong>64 Mannschaften</strong>.</p>',
+		'numberOfAllImages' => 12,
+	), -38106000, -36291600);
+
+	$strA = (string) $objA->metaHtml;
+
+	pruefe('Modifier pa2-info--image samt alter Klasse info', false !== strpos($strA, 'class="info pa2-info pa2-info--image"'));
+	pruefe('Fünf Einträge in der Liste', 5 === substr_count($strA, 'class="pa2-meta__item '));
+	pruefe('Bezeichnungen ohne Doppelpunkt', !preg_match('#<dt[^>]*>[^<]*:</dt>#', $strA));
+	pruefe('Bezeichnung aus der Sprachdatei', false !== strpos($strA, '<dt class="pa2-meta__label">Aufnahmedatum</dt>'));
+	pruefe('Zeitraum als zwei time-Elemente', 2 === substr_count($strA, '<time datetime="') && false !== strpos($strA, 'datetime="1968-10-17"') && false !== strpos($strA, 'datetime="1968-11-07"'));
+	pruefe('Anzahl mit pa2-meta__number', false !== strpos($strA, '<span class="pa2-meta__number">12</span> Fotos'));
+	pruefe('Anzahl trägt --count und numberOfAllImages', false !== strpos($strA, 'pa2-meta__item--count numberOfAllImages'));
+	pruefe('Beschreibung im eigenen Block', (bool) preg_match('#<div class="pa2-description description">\s*<div class="pa2-description__label">Beschreibung</div>\s*<div class="pa2-description__text"><p>#', $strA));
+	pruefe('Beschreibung nicht in der Liste', false === strpos($strA, 'pa2-meta__item--description'));
+	pruefe('Alte Klassen an den Einträgen', false !== strpos($strA, 'pa2-meta__item--date date') && false !== strpos($strA, 'pa2-meta__item--photographer photographer'));
+	pruefe('metaFields für alte Templates unverändert', 'Aufnahmedatum: '.Contao\Date::parse((string) (Contao\Config::get('dateFormat') ?: 'd.m.Y'), -38106000) === substr((string) ($objA->metaFields[0]['value'] ?? ''), 0, \strlen('Aufnahmedatum: '.Contao\Date::parse((string) (Contao\Config::get('dateFormat') ?: 'd.m.Y'), -38106000))), (string) ($objA->metaFields[0]['value'] ?? ''));
+
+	// B: wenige Felder, Übersicht, Bezeichnungen aus, leere Beschreibung
+	$objB = $fnMetaParser('album')->build(array(
+		'arrMetaFields' => $strAllFields,
+		'showMetaDescriptions' => false,
+		'event' => '',
+		'place' => 'Berlin',
+		'photographer' => '',
+		'description' => '<p>&nbsp;</p>',
+		'numberOfAllImages' => 1,
+	), '', '');
+
+	$strB = (string) $objB->metaHtml;
+
+	pruefe('Modifier pa2-info--album und --nolabels', false !== strpos($strB, 'class="info pa2-info pa2-info--album pa2-info--nolabels"'));
+	pruefe('Leere Felder fehlen ganz', 2 === substr_count($strB, 'class="pa2-meta__item ') && false === strpos($strB, '--event') && false === strpos($strB, '--date'));
+	pruefe('Leere Beschreibung (<p>&nbsp;</p>) fehlt ganz', false === strpos($strB, 'pa2-description'));
+	pruefe('Einzahl bei einem Foto', false !== strpos($strB, '<span class="pa2-meta__number">1</span> Foto<'));
+
+	// C: ein einzelner Tag ergibt ein einziges time-Element
+	$strC = (string) $fnMetaParser('image')->build(array('arrMetaFields' => serialize(array('date')), 'showMetaDescriptions' => true), 1730000000, 1730000000)->metaHtml;
+	pruefe('Gleicher Tag: ein time-Element', 1 === substr_count($strC, '<time '));
+
+	$strC2 = (string) $fnMetaParser('image')->build(array('arrMetaFields' => serialize(array('date')), 'showMetaDescriptions' => true), 1730000000, '')->metaHtml;
+	pruefe('Nur Start: ein time-Element', 1 === substr_count($strC2, '<time '));
+
+	// D: nichts gesetzt ergibt gar keine Ausgabe
+	$strD = (string) $fnMetaParser('image')->build(array('arrMetaFields' => $strAllFields, 'showMetaDescriptions' => true), '', '')->metaHtml;
+	pruefe('Ohne Werte kein Block', '' === trim($strD), $strD);
+
+	// E: Einzelgalerie mit wenigen Feldern, Bezeichnungen an, ein einzelner Tag
+	$objE = $fnMetaParser('image')->build(array(
+		'arrMetaFields' => $strAllFields,
+		'showMetaDescriptions' => true,
+		'place' => 'Berlin',
+		'photographer' => 'Frank Binding',
+		'numberOfAllImages' => 35,
+	), 1753394400, 1753394400);
+
+	$strE = (string) $objE->metaHtml;
+	pruefe('Wenige Felder in der Einzelgalerie: vier Einträge, keine Beschreibung', 4 === substr_count($strE, 'class="pa2-meta__item ') && false === strpos($strE, 'pa2-description'));
+
+	if ($blnShowMeta)
+	{
+		echo "\n===== VORHER, Einzelgalerie mit allen Feldern =====\n".$fnOldMarkup($objA)."\n";
+		echo "\n===== NACHHER, Einzelgalerie mit allen Feldern =====\n".trim($strA)."\n";
+		echo "\n===== VORHER, Einzelgalerie mit wenigen Feldern =====\n".$fnOldMarkup($objE)."\n";
+		echo "\n===== NACHHER, Einzelgalerie mit wenigen Feldern =====\n".trim($strE)."\n";
+	}
+}
+catch (\Throwable $e)
+{
+	pruefe('Meta-Prüfung', false, $e->getMessage().' in '.$e->getFile().':'.$e->getLine());
 }
 
 echo "\n";

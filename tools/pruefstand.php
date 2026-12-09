@@ -769,7 +769,97 @@ pruefe('Umlaut-Alias wird umgeschrieben', \Schachbulle\ContaoPhotoalbumsBundle\H
  */
 pruefe('ASCII-Alias bleibt, auch wenn heute anders gebildet', !\Schachbulle\ContaoPhotoalbumsBundle\Helper\AlbumAlias::needsRewrite('bundesliga-in-muelheimruhr-2011'));
 
-echo "\n13. Dienstdefinitionen\n";
+echo "\n13. Meta-Angaben: Partial, Templates, Sprachen, CSS\n";
+
+$strTplDir = $strBundleDir.'/src/Resources/contao/templates/';
+$strMeta = (string) @file_get_contents($strTplDir.'pa2_meta.html5');
+
+pruefe('Partial pa2_meta vorhanden', '' !== $strMeta);
+
+foreach (array('pa2-info', 'pa2-meta', 'pa2-meta__item', 'pa2-meta__label', 'pa2-meta__value', 'pa2-description', 'pa2-description__label', 'pa2-description__text') as $strClass)
+{
+	pruefe('pa2_meta trägt '.$strClass, false !== strpos($strMeta, $strClass));
+}
+
+// Rückwärtsverträglichkeit: alte Klassen bleiben an den passenden Elementen
+pruefe('pa2_meta behält Klasse info', false !== strpos($strMeta, 'class="info pa2-info'));
+pruefe('pa2_meta behält Klasse description', false !== strpos($strMeta, 'pa2-description description'));
+pruefe('pa2_meta behält den Feldschlüssel als Klasse', false !== strpos($strMeta, "<?= \$item['key'] ?>"));
+
+foreach (array('pa2_wrap', 'pa2_album', 'pa2_album_fluid') as $strTemplate)
+{
+	$strTpl = (string) file_get_contents($strTplDir.$strTemplate.'.html5');
+	pruefe($strTemplate.' gibt metaHtml aus', false !== strpos($strTpl, '$this->metaHtml'));
+	pruefe($strTemplate.' ohne eigene metaFields-Schleife', false === strpos($strTpl, 'foreach ($this->metaFields'));
+}
+
+foreach (array('de', 'en') as $strLanguage)
+{
+	$GLOBALS['TL_LANG'] = array();
+	include $strBundleDir.'/src/Resources/contao/languages/'.$strLanguage.'/default.php';
+
+	foreach ($GLOBALS['pa2']['metaFields'] as $strField)
+	{
+		$strLabel = (string) ($GLOBALS['TL_LANG']['PA2']['metaLabel'][$strField] ?? '');
+		pruefe($strLanguage.': Bezeichnung '.$strField.' ohne Doppelpunkt', '' !== $strLabel && false === strpos($strLabel, ':'), $strLabel);
+	}
+
+	pruefe($strLanguage.': Einheit der Anzahl in Ein- und Mehrzahl', 2 === \count((array) ($GLOBALS['TL_LANG']['PA2']['metaCountUnit'] ?? array())));
+}
+
+/*
+ * Spezifität des Standard-CSS. Variablen stehen in :where() (null); jede
+ * andere Regel hat genau eine Klasse außerhalb von :where(). Weniger verlöre
+ * gegen Contaos reset.css (`div { padding: 0 }`), mehr gewönne gegen
+ * einfache Theme-Regeln.
+ */
+$strMetaCss = (string) @file_get_contents($strBundleDir.'/src/Resources/public/photoalbums-meta.css');
+pruefe('photoalbums-meta.css vorhanden', '' !== $strMetaCss);
+$strCssBody = (string) preg_replace('#/\*.*?\*/#s', '', $strMetaCss);
+
+// Am Regelwerk ohne Kommentare: Die Erklärung im Kopf nennt beide Begriffe
+pruefe('photoalbums-meta.css ohne !important', false === stripos($strCssBody, '!important'));
+pruefe('photoalbums-meta.css ohne Media Queries', false === stripos($strCssBody, '@media'));
+$arrWrongSpecificity = array();
+$intRules = 0;
+
+foreach (explode('}', $strCssBody) as $strBlock)
+{
+	$intBrace = strpos($strBlock, '{');
+
+	if (false === $intBrace)
+	{
+		continue;
+	}
+
+	$strSelector = trim(substr($strBlock, 0, $intBrace));
+	$strBody = substr($strBlock, $intBrace + 1);
+
+	foreach (array_map('trim', explode(',', $strSelector)) as $strSingle)
+	{
+		++$intRules;
+		$strOutside = (string) preg_replace('/:where\((?:[^()]|\([^()]*\))*\)/', '', $strSingle);
+		$intClasses = preg_match_all('/\.[A-Za-z_-][\w-]*/', $strOutside);
+		$blnOnlyVariables = (bool) preg_match('/^\s*(--[\w-]+\s*:[^;]*;\s*)+$/', $strBody);
+		$intExpected = $blnOnlyVariables ? 0 : 1;
+
+		if ($intClasses !== $intExpected || preg_match('/#|\[/', $strOutside))
+		{
+			$arrWrongSpecificity[] = $strSingle;
+		}
+	}
+}
+
+pruefe('Spezifität: Variablen 0, alle anderen Regeln genau eine Klasse ('.$intRules.' Selektoren)', empty($arrWrongSpecificity), implode(' | ', $arrWrongSpecificity));
+
+foreach (array('--pa2-info-bg', '--pa2-info-border', '--pa2-info-accent', '--pa2-info-radius', '--pa2-info-padding', '--pa2-chip-bg', '--pa2-chip-border', '--pa2-chip-color', '--pa2-gap', '--pa2-label-display') as $strVar)
+{
+	pruefe('Variable '.$strVar.' definiert', (bool) preg_match('/'.preg_quote($strVar, '/').'\s*:/', $strMetaCss));
+}
+
+pruefe('Assets bindet photoalbums-meta.css ein', false !== strpos((string) file_get_contents($strBundleDir.'/src/Helper/Assets.php'), "'photoalbums-meta.css'"));
+
+echo "\n14. Dienstdefinitionen\n";
 
 try
 {

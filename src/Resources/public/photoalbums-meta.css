@@ -1,0 +1,157 @@
+/*
+ * Gestaltung der Meta-Angaben eines Albums (Partial pa2_meta).
+ *
+ * Gestaltet wird über CSS-Variablen auf .pa2-info; ein Theme setzt sie neu:
+ *
+ *   .pa2-info { --pa2-info-accent: #b30000; --pa2-label-display: none; }
+ *
+ * SPEZIFITÄT. Die Variablen stehen in :where() und haben die Spezifität null —
+ * jede Neubelegung im Theme gewinnt. Jede übrige Regel hat genau eine Klasse
+ * außerhalb von :where(), der Rest steht darin: die Spezifität einer einzigen
+ * Klasse (0,1,0). Rein mit :where() ginge es nicht: Contaos eigene reset.css
+ * setzt `div, dl, dt, dd, p { margin: 0; padding: 0 }`, und ein Elementselektor
+ * (0,0,1) schlägt :where() (0,0,0) — Kasten und Etiketten verlören jeden
+ * Innenabstand. Mit einer Klasse gewinnt das Stylesheet gegen solche Resets
+ * und verliert gegen jede Theme-Regel mit mindestens einer Klasse, weil Contao
+ * die Stylesheets des Layouts nach denen der Module lädt. !important braucht
+ * es so nirgends.
+ *
+ * Abschalten lässt sich die Datei zusammen mit photoalbums.css über die
+ * Layout-Option „Fotoalben Stylesheet ignorieren“.
+ *
+ * Kontraste (WCAG AA, mindestens 4,5 : 1): Text #1f2933 auf #f5f7fa 13,9 : 1,
+ * Bezeichnung #4b5563 auf Weiß 7,6 : 1 und auf #f5f7fa 7,1 : 1. Die farbige
+ * Leiste ist reiner Schmuck und trägt keine Information.
+ *
+ * Die Klassen info, date, event, place, photographer, description und
+ * numberOfAllImages benutzt dieses Stylesheet bewusst nicht: Sie gelten als
+ * veraltet und stehen nur noch für vorhandenes Theme-CSS im Markup.
+ *
+ * @license LGPL-3.0-or-later
+ */
+
+/* Variablen mit Voreinstellungen */
+:where(.pa2-info) {
+	--pa2-info-bg: #f5f7fa;
+	--pa2-info-border: #d8dee6;
+	--pa2-info-accent: #1d5fa6;
+	--pa2-info-radius: 6px;
+	--pa2-info-padding: 1rem 1.25rem;
+	--pa2-info-spacing: 2rem;
+	--pa2-info-color: #1f2933;
+	--pa2-chip-bg: #fff;
+	--pa2-chip-border: #cfd6df;
+	--pa2-chip-color: #1f2933;
+	--pa2-chip-radius: 1em;
+	--pa2-label-color: #4b5563;
+	--pa2-gap: .5rem;
+	--pa2-label-display: inline;
+	--pa2-description-label-display: block;
+}
+
+/* In der Foto-Ansicht steht die Beschreibung ohne Bezeichnung für sich */
+:where(.pa2-info--image) {
+	--pa2-description-label-display: none;
+}
+
+/* Schalter „Meta-Beschreibungen anzeigen“ aus: Bezeichnungen ausblenden */
+:where(.pa2-info--nolabels) {
+	--pa2-label-display: none;
+	--pa2-description-label-display: none;
+}
+
+/* Grundlagen für beide Ansichten */
+.pa2-info :where(.pa2-meta) {
+	margin: 0;
+	padding: 0;
+}
+
+.pa2-info :where(.pa2-meta__label) {
+	display: var(--pa2-label-display);
+	color: var(--pa2-label-color);
+	font-weight: 600;
+}
+
+.pa2-info :where(.pa2-meta__label)::after {
+	content: ":";
+}
+
+.pa2-info :where(.pa2-meta__value) {
+	margin: 0;
+}
+
+.pa2-info :where(.pa2-description__label) {
+	display: var(--pa2-description-label-display);
+	color: var(--pa2-label-color);
+	font-weight: 600;
+}
+
+.pa2-info :where(.pa2-description__label)::after {
+	content: ":";
+}
+
+.pa2-info :where(.pa2-description__text > :first-child) {
+	margin-top: 0;
+}
+
+.pa2-info :where(.pa2-description__text > :last-child) {
+	margin-bottom: 0;
+}
+
+/*
+ * Foto-Ansicht und Inhaltselement: heller Kasten mit farbiger Leiste links,
+ * die Angaben als Etiketten in einer umbrechenden Zeile, die Beschreibung in
+ * voller Breite darunter.
+ */
+.pa2-info--image {
+	margin: 0 0 var(--pa2-info-spacing);
+	padding: var(--pa2-info-padding);
+	border: 1px solid var(--pa2-info-border);
+	border-left: 4px solid var(--pa2-info-accent);
+	border-radius: var(--pa2-info-radius);
+	background: var(--pa2-info-bg);
+	color: var(--pa2-info-color);
+}
+
+.pa2-info--image :where(.pa2-meta) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--pa2-gap);
+}
+
+.pa2-info--image :where(.pa2-meta__item) {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: .3em;
+	max-width: 100%;
+	padding: .25em .75em;
+	border: 1px solid var(--pa2-chip-border);
+	border-radius: var(--pa2-chip-radius);
+	background: var(--pa2-chip-bg);
+	color: var(--pa2-chip-color);
+	font-size: .875rem;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+.pa2-info--image :where(.pa2-meta + .pa2-description) {
+	margin-top: .875rem;
+}
+
+/* Alben-Übersicht: schlicht, kleine Schrift, keine Box, Bezeichnungen sichtbar */
+.pa2-info--album {
+	margin: .5rem 0;
+	font-size: .875rem;
+	line-height: 1.45;
+}
+
+.pa2-info--album :where(.pa2-meta__item) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .3em;
+}
+
+.pa2-info--album :where(.pa2-meta + .pa2-description) {
+	margin-top: .25rem;
+}

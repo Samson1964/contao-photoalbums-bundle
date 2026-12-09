@@ -16,6 +16,7 @@ use Contao\Controller;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\Date;
 use Contao\FilesModel;
+use Contao\FrontendTemplate;
 use Contao\Input;
 use Contao\PageModel;
 use Contao\StringUtil;
@@ -357,6 +358,10 @@ abstract class ViewParser
 		$strStartdate = $this->parseAlbumDate($strFormat, $varStartdate);
 		$strEnddate = $this->parseAlbumDate($strFormat, $varEnddate);
 
+		// Für <time datetime> in der Meta-Ausgabe; null heißt „nicht gesetzt“
+		$objTemplate->dateStartTstamp = '' !== $strStartdate ? (int) $varStartdate : null;
+		$objTemplate->dateEndTstamp = '' !== $strEnddate ? (int) $varEnddate : null;
+
 		if ('' === $strStartdate)
 		{
 			$objTemplate->date = $strEnddate;
@@ -418,6 +423,9 @@ abstract class ViewParser
 
 		$arrMetaFields = StringUtil::deserialize($objTemplate->arrMetaFields, true);
 
+		// Leer vorbelegen: Die Templates geben metaHtml ohne Prüfung aus
+		$objTemplate->metaHtml = '';
+
 		if (empty($arrMetaFields))
 		{
 			return $objTemplate;
@@ -461,7 +469,163 @@ abstract class ViewParser
 			$objTemplate->metaFields = $arrOutput;
 		}
 
+		$objTemplate->metaHtml = $this->renderMetaPartial($objTemplate, $arrMetaFields);
+
 		return $objTemplate;
+	}
+
+	/**
+	 * Baut die gestaltbare Meta-Ausgabe über das Partial-Template `pa2_meta`.
+	 *
+	 * **Warum zusätzlich zu `metaFields`?** Dort sind Bezeichnung und Wert schon
+	 * zu einem Text verklebt („Aufnahmedatum: 17.10.1968“); kein Template kann
+	 * sie wieder trennen. Hier stehen sie getrennt, die Bezeichnung ohne
+	 * Doppelpunkt — den setzt bei Bedarf das CSS. `metaFields` bleibt
+	 * unverändert erhalten, damit eigene Templates eines Themes, die darüber
+	 * laufen, weiter funktionieren.
+	 *
+	 * Gerendert wird hier im Parser und nicht im Template, damit ein Theme das
+	 * Partial an **einer** Stelle überschreiben kann und seine eigenen
+	 * Kachel-Templates nur `<?= $this->metaHtml ?>` brauchen. `FrontendTemplate`
+	 * sucht `pa2_meta` dabei wie jedes andere Template zuerst im Templateordner
+	 * des Themes.
+	 *
+	 * Die Beschreibung ist kein Listeneintrag, sondern bekommt einen eigenen
+	 * Block hinter der Liste: Sie ist Fließtext aus dem Editor und gehört nicht
+	 * in eine Reihe kleiner Etiketten. Ist „Meta-Beschreibungen anzeigen“
+	 * ausgeschaltet, bleiben die Bezeichnungen trotzdem im Markup — ein `<dl>`
+	 * ohne `<dt>` wäre ungültig —, und eine Modifier-Klasse blendet sie aus.
+	 *
+	 * @param object             $objTemplate  Das Template mit den Feldwerten
+	 * @param array<int, string> $arrMetaFields Die gewählten Felder in ihrer Reihenfolge
+	 *
+	 * @return string Das Markup; leer, wenn kein einziges Feld einen Wert hat
+	 */
+	protected function renderMetaPartial($objTemplate, array $arrMetaFields): string
+	{
+		$arrLabels = $GLOBALS['TL_LANG']['PA2']['metaLabel'] ?? array();
+		$arrItems = array();
+		$strDescription = '';
+
+		foreach ($arrMetaFields as $strField)
+		{
+			$strValue = (string) ($objTemplate->$strField ?? '');
+
+			// Leer heißt auch: nur Markup oder Leerraum, etwa <p>&nbsp;</p> aus dem Editor
+			if ('' === trim(str_replace(array('&nbsp;', "\xC2\xA0"), ' ', strip_tags($strValue, '<img>'))))
+			{
+				continue;
+			}
+
+			if ('description' === $strField)
+			{
+				$strDescription = $strValue;
+
+				continue;
+			}
+
+			switch ($strField)
+			{
+				case 'date':
+					$strHtml = $this->buildDateHtml($objTemplate);
+					$strModifier = 'date';
+					break;
+
+				case 'numberOfAllImages':
+					$intCount = (int) $strValue;
+					$arrUnit = (array) ($GLOBALS['TL_LANG']['PA2']['metaCountUnit'] ?? array('', ''));
+					$strUnit = (string) (1 === $intCount ? ($arrUnit[0] ?? '') : ($arrUnit[1] ?? $arrUnit[0] ?? ''));
+					$strHtml = '<span class="pa2-meta__number">'.$intCount.'</span>'.('' !== $strUnit ? ' '.$strUnit : '');
+					$strModifier = 'count';
+					break;
+
+				default:
+					$strHtml = $strValue;
+					$strModifier = $strField;
+			}
+
+			if ('' === $strHtml)
+			{
+				continue;
+			}
+
+			$arrItems[] = array(
+				'key' => $strField,
+				'modifier' => $strModifier,
+				'label' => (string) ($arrLabels[$strField] ?? $strField),
+				'html' => $strHtml,
+			);
+		}
+
+		if (empty($arrItems) && '' === $strDescription)
+		{
+			return '';
+		}
+
+		$objPartial = new FrontendTemplate('pa2_meta');
+		$objPartial->context = $this->getMetaContext();
+		$objPartial->labelsHidden = !$objTemplate->showMetaDescriptions;
+		$objPartial->items = $arrItems;
+		$objPartial->description = $strDescription;
+		$objPartial->descriptionLabel = (string) ($arrLabels['description'] ?? 'description');
+
+		return $objPartial->parse();
+	}
+
+	/**
+	 * Setzt das Aufnahmedatum als `<time>`-Elemente zusammen.
+	 *
+	 * Ein einzelner Tag — nur Start, nur Ende oder beide gleich — ergibt ein
+	 * Element, ein Zeitraum zwei mit Halbgeviertstrich dazwischen. Die
+	 * maschinenlesbare Angabe in `datetime` ist immer `JJJJ-MM-TT`; `date()`
+	 * rechnet negative Zeitstempel richtig, Daten vor 1970 gehen also nicht
+	 * verloren.
+	 *
+	 * @param object $objTemplate Das Template mit `dateStartTstamp`,
+	 *                            `dateEndTstamp` und dem fertigen `date`
+	 *
+	 * @return string Das Markup; leer ohne Datum
+	 */
+	private function buildDateHtml($objTemplate): string
+	{
+		global $objPage;
+
+		$strFormat = (string) ((null !== $objPage && '' !== (string) $objPage->dateFormat) ? $objPage->dateFormat : Config::get('dateFormat'));
+
+		if ('' === $strFormat)
+		{
+			$strFormat = 'd.m.Y';
+		}
+
+		$arrStamps = array();
+
+		foreach (array($objTemplate->dateStartTstamp ?? null, $objTemplate->dateEndTstamp ?? null) as $varStamp)
+		{
+			if (null !== $varStamp)
+			{
+				$arrStamps[date('Y-m-d', (int) $varStamp)] = (int) $varStamp;
+			}
+		}
+
+		$arrParts = array();
+
+		foreach ($arrStamps as $strIso => $intStamp)
+		{
+			$arrParts[] = '<time datetime="'.$strIso.'">'.Date::parse($strFormat, $intStamp).'</time>';
+		}
+
+		return implode(' – ', $arrParts);
+	}
+
+	/**
+	 * Nennt die Ansicht für die Modifier-Klasse der Meta-Ausgabe.
+	 *
+	 * @return string `image` in der Foto-Ansicht und im Inhaltselement,
+	 *                `album` in der Alben-Übersicht
+	 */
+	protected function getMetaContext(): string
+	{
+		return 'image';
 	}
 
 	/**
