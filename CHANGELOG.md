@@ -1,5 +1,17 @@
 # Fotoalben Changelog
 
+## Version 1.5.0 (2026-12-09)
+
+* Add: Die Albenliste im Backend zeigt hinter jedem Titel das Aufnahmedatum,
+  etwa `Olympiade 1968 [17.10.1968 – 07.11.1968]`. Ohne Enddatum oder bei
+  gleichem Tag steht ein einzelnes Datum, ohne Startdatum gar keins. Daten vor
+  1970 erscheinen ebenso.
+
+* Change: Die Laufzeitprüfung erwartet für die automatisch ermittelte
+  Album-Adresse keine feste Seitennummer mehr, sondern prüft, dass die
+  gefundene Seite tatsächlich ein Fotoalben-Modul trägt. Die Testinstallationen
+  werden auch von anderen Sitzungen umgebaut.
+
 ## Version 1.4.0 (2026-09-28)
 
 * Fix: **Keine Umlaute mehr im Album-Alias.** `StringUtil::standardize()` hat

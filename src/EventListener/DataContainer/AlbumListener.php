@@ -15,6 +15,7 @@ use Contao\BackendUser;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\Database;
 use Contao\DataContainer;
+use Contao\Date;
 use Contao\FilesModel;
 use Contao\Input;
 use Contao\StringUtil;
@@ -209,8 +210,16 @@ class AlbumListener
 			$strContent = $this->getPreviewMarkup($arrRow);
 		}
 
+		$strDate = $this->getDateRange($arrRow);
+
 		$strReturn = '<div class="cte_type '.$strKey.'"'.($blnShowPreview ? ' style="margin-bottom:0"' : '').'>';
 		$strReturn .= $arrRow['title'];
+
+		if ('' !== $strDate)
+		{
+			$strReturn .= ' <span class="pa2-albumdate" style="color:#999;padding-left:3px">['.$strDate.']</span>';
+		}
+
 		$strReturn .= '</div>';
 		$strReturn .= $this->getTargetMarkup($arrRow);
 
@@ -220,6 +229,43 @@ class AlbumListener
 		}
 
 		return $strReturn;
+	}
+
+	/**
+	 * Setzt Start- und Enddatum eines Albums für die Backend-Liste zusammen.
+	 *
+	 * Geprüft wird auf eine **leere** Angabe, nicht auf einen Wert größer null:
+	 * Aufnahmedaten vor 1970 sind negative Zeitstempel, und die Olympiade 1968
+	 * soll in der Liste genauso ihr Datum zeigen wie ein Album von gestern.
+	 * Format ist das Datumsformat aus den Systemeinstellungen.
+	 *
+	 * @param array<string, mixed> $arrRow Der Albumdatensatz
+	 *
+	 * @return string `17.10.1968 – 07.11.1968`, ein einzelnes Datum, wenn Ende
+	 *                fehlt oder gleich dem Start ist, oder leer ohne Datum
+	 */
+	private function getDateRange(array $arrRow): string
+	{
+		$strFormat = (string) ($GLOBALS['TL_CONFIG']['dateFormat'] ?? '');
+
+		if ('' === $strFormat)
+		{
+			$strFormat = 'd.m.Y';
+		}
+
+		$arrDates = array();
+
+		foreach (array('startdate', 'enddate') as $strField)
+		{
+			$varValue = $arrRow[$strField] ?? '';
+
+			if ('' !== (string) $varValue && is_numeric($varValue))
+			{
+				$arrDates[] = Date::parse($strFormat, (int) $varValue);
+			}
+		}
+
+		return implode(' – ', array_unique($arrDates));
 	}
 
 	/**

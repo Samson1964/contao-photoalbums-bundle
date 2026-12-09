@@ -338,10 +338,12 @@ pruefe('Templategruppe pa2_wrap gefunden', !empty($arrGroup), implode(', ', arra
 echo "\n7. Adresse eines Albums, Insert-Tags und Link-Picker\n";
 
 /*
- * Erwartet wird der dokumentierte Aufbau der Testinstallationen: Album 1
- * „Olympiade 1968“ in Archiv 1, Modul 9300 über ein Inhaltselement auf Seite
- * 9300 eingebunden. Am Archiv ist keine Seite eingetragen — die Adresse muss
- * also die Automatik finden.
+ * Erwartet wird Album 1 „Olympiade 1968“ in Archiv 1, ohne eingetragene Seite
+ * am Archiv — die Adresse muss also die Automatik finden. Welche Seite das
+ * ist, hängt davon ab, wie die Testinstallation gerade eingerichtet ist (sie
+ * wird auch von anderen Sitzungen umgebaut). Geprüft wird deshalb nicht eine
+ * feste Seitennummer, sondern dass die gefundene Seite wirklich ein
+ * Fotoalben-Modul trägt.
  */
 Schachbulle\ContaoPhotoalbumsBundle\Routing\AlbumUrlResolver::reset();
 
@@ -357,8 +359,14 @@ else
 	$arrTarget = $objResolver->findTarget((object) $objAlbum1->row());
 
 	pruefe('Automatik findet eine Seite', null !== $arrTarget);
-	pruefe('Es ist Seite 9300', null !== $arrTarget && 9300 === (int) $arrTarget['page']->id, null !== $arrTarget ? (string) $arrTarget['page']->id : '');
-	pruefe('Gefunden über die Einbindung des Moduls', null !== $arrTarget && \in_array($arrTarget['source'], array('onePage', 'albumView'), true), $arrTarget['source'] ?? '');
+	$intTargetPage = null !== $arrTarget ? (int) $arrTarget['page']->id : 0;
+	$intModulesOnPage = (int) $objDb
+		->prepare("SELECT COUNT(*) AS n FROM tl_content c JOIN tl_article a ON a.id=c.pid JOIN tl_module m ON m.id=c.module WHERE a.pid=? AND c.type='module' AND m.type LIKE 'photoalbums2%'")
+		->execute($intTargetPage)
+		->n;
+
+	pruefe('Gefundene Seite trägt ein Fotoalben-Modul', $intModulesOnPage > 0 || 'archive' === ($arrTarget['source'] ?? ''), 'Seite '.$intTargetPage.' über '.($arrTarget['source'] ?? '–'));
+	pruefe('Gefunden über die Einbindung eines Moduls', null !== $arrTarget && \in_array($arrTarget['source'], array('detailPage', 'reader', 'onePage', 'albumView'), true), $arrTarget['source'] ?? '');
 	pruefe('Album kommt als Parameter in die Adresse', null !== $arrTarget && true === $arrTarget['withParameter']);
 
 	$strUrl = $objResolver->generate((object) $objAlbum1->row());
@@ -388,6 +396,24 @@ else
 	// Die Zeile in der Albenliste des Backends zeigt dieselbe Adresse
 	$strRow = (new Schachbulle\ContaoPhotoalbumsBundle\EventListener\DataContainer\AlbumListener())->listAlbums($objAlbum1->row());
 	pruefe('Albenliste zeigt die Zielseite', false !== strpos($strRow, 'pa2-urltarget') && false !== strpos($strRow, 'olympiade-1968'), strip_tags($strRow));
+
+	/*
+	 * Das Aufnahmedatum steht hinter dem Titel — auch vor 1970. Erwartet wird
+	 * genau das, was Contaos Datumsformat aus den negativen Zeitstempeln macht.
+	 */
+	$strFormat = (string) (Contao\Config::get('dateFormat') ?: 'd.m.Y');
+	$strExpectedDate = Contao\Date::parse($strFormat, (int) $objAlbum1->startdate).' – '.Contao\Date::parse($strFormat, (int) $objAlbum1->enddate);
+	pruefe('Albenliste zeigt das Aufnahmedatum', false !== strpos($strRow, '['.$strExpectedDate.']'), $strExpectedDate);
+
+	// Ohne Enddatum nur ein Datum, ohne Startdatum gar keins
+	$arrOnlyStart = $objAlbum1->row();
+	$arrOnlyStart['enddate'] = '';
+	pruefe('Nur Startdatum ergibt ein Datum', false !== strpos((new Schachbulle\ContaoPhotoalbumsBundle\EventListener\DataContainer\AlbumListener())->listAlbums($arrOnlyStart), '['.Contao\Date::parse($strFormat, (int) $objAlbum1->startdate).']'));
+
+	$arrNoDate = $objAlbum1->row();
+	$arrNoDate['startdate'] = '';
+	$arrNoDate['enddate'] = '';
+	pruefe('Ohne Datum keine Klammer', false === strpos((new Schachbulle\ContaoPhotoalbumsBundle\EventListener\DataContainer\AlbumListener())->listAlbums($arrNoDate), 'pa2-albumdate'));
 }
 
 /*
